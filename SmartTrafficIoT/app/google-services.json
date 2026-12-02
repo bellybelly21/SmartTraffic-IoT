@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1090591087183",
+    "project_id": "smart-traffic-ae110",
+    "storage_bucket": "smart-traffic-ae110.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1090591087183:android:c38dcfc3c45cec2be3683a",
+        "android_client_info": {
+          "package_name": "com.example.smarttraffic"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBkKxiLhSA6koTA1GWqL_mhgPLtB52C1Nk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

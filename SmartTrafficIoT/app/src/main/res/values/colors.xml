@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_app">#F8FAFC</color>
+    <color name="surface_card">#FFFFFF</color>
+    <color name="border_subtle">#E2E8F0</color>
+    <color name="footer_bg">#F1F5F9</color>
+
+    <color name="text_primary">#0F172A</color>
+    <color name="text_secondary">#64748B</color>
+    <color name="housing_dark">#0F172A</color>
+    <color name="led_off">#334155</color>
+
+    <color name="cobalt_primary">#2563EB</color>
+    <color name="cobalt_soft">#EFF6FF</color>
+
+    <color name="emerald_active">#10B981</color>
+    <color name="emerald_text">#059669</color>
+    <color name="emerald_soft">#ECFDF5</color>
+
+    <color name="amber_active">#F59E0B</color>
+    <color name="amber_text">#B45309</color>
+    <color name="amber_soft">#FEF3C7</color>
+
+    <color name="crimson_active">#EF4444</color>
+    <color name="crimson_text">#DC2626</color>
+    <color name="crimson_soft">#FEE2E2</color>
+
+    <color name="white">#FFFFFF</color>
+</resources>

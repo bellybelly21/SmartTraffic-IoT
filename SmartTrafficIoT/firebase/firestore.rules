@@ -1,0 +1,25 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /eventos/{eventoId} {
+      // Auditoría estrictamente append-only verificable desde Firebase Console (ISO/IEC 27400)
+      allow read: if false;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'accion', 'valor', 'fecha'])
+        && request.resource.data.keys().hasAll(['uid', 'accion', 'valor', 'fecha'])
+        && request.resource.data.uid is string
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.accion in ['override_green', 'override_red', 'auto_fsm', 'lectura_telemetria']
+        && request.resource.data.valor is string
+        && request.resource.data.valor.size() > 0
+        && request.resource.data.valor.size() <= 512
+        && request.resource.data.fecha == request.time;
+      allow update, delete: if false;
+    }
+
+    // Denegación explícita por defecto para cualquier otra colección
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

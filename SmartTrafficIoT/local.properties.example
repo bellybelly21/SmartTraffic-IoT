@@ -1,0 +1,3 @@
+# Copia este archivo o agrega la siguiente línea a tu local.properties real (ignorado en .gitignore).
+# Debe coincidir exactamente con SECRET_API_TOKEN en arduino/arduino_txt/arduino_secrets.h
+SMARTTRAFFIC_API_TOKEN=CAMBIAR_POR_TOKEN_SEGURO

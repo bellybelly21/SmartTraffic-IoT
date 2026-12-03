@@ -15,8 +15,8 @@ const int pinGreen = 4;
 const int trigPin = 6;
 const int echoPin = 7;
 
-const int LIGHT_ON = LOW;
-const int LIGHT_OFF = HIGH;
+const int LIGHT_ON = HIGH;
+const int LIGHT_OFF = LOW;
 
 // Estados y Máquina de Estados Finitos (FSM)
 int currentMode = 0; // 0: FSM Auto, 1: Override Rojo, 2: Override Verde
@@ -32,6 +32,13 @@ unsigned long lastSensorReadMs = 0;
 bool extendedThisCycle = false;
 long lastDistanceCm = 999;
 float co2SavedGrams = 0.0;
+
+// Contador de activaciones del HC-SR04 y factor de CO2 estimado
+unsigned long sensorTriggerCount = 0;
+bool objectPresent = false;
+const int DETECT_ON_CM = 25;              // Activa conteo por debajo de 25 cm
+const int DETECT_OFF_CM = 30;             // Rearma conteo a partir de 30 cm
+const float CO2_GRAMS_PER_TRIGGER = 0.5;  // Cambia a 1.0 si prefieres 1 g por detección
 
 // Reconexión Wi-Fi no bloqueante en loop()
 unsigned long lastWifiRetryMs = 0;
@@ -234,21 +241,33 @@ void loop() {
     Serial.println("EVENT:FAILSAFE_AUTO_RETURN");
   }
 
-  // 3. Máquina de Estados Finitos (FSM) adaptativa
+  // 3. Lectura periódica del HC-SR04 y cálculo de CO2 basado en activaciones
+  if (currentMillis - lastSensorReadMs >= SENSOR_SAMPLE_MS) {
+    lastSensorReadMs = currentMillis;
+    lastDistanceCm = readUltrasonicCm();
+
+    if (!objectPresent && lastDistanceCm > 0 && lastDistanceCm < DETECT_ON_CM) {
+      objectPresent = true;
+      sensorTriggerCount++;
+      co2SavedGrams = sensorTriggerCount * CO2_GRAMS_PER_TRIGGER;
+      Serial.print("EVENT:SENSOR_TRIGGER,COUNT=");
+      Serial.print(sensorTriggerCount);
+      Serial.print(",CO2_G=");
+      Serial.println(co2SavedGrams, 1);
+    } else if (objectPresent && lastDistanceCm >= DETECT_OFF_CM) {
+      objectPresent = false;
+    }
+  }
+
+  // 4. Máquina de Estados Finitos (FSM) adaptativa
   if (currentMode == 0) {
     unsigned long currentInterval = intervals[seqState];
 
     if (seqState == 0) {
-      if (currentMillis - lastSensorReadMs >= SENSOR_SAMPLE_MS) {
-        lastSensorReadMs = currentMillis;
-        lastDistanceCm = readUltrasonicCm();
-
-        if (!extendedThisCycle && lastDistanceCm < 25) {
-          extendedThisCycle = true;
-          co2SavedGrams += 0.5;
-          if (!wifiWasConnected) pushMcuBuffer(1, (int)lastDistanceCm);
-          Serial.println("EVENT:GREEN_EXTENDED_CONGESTION");
-        }
+      if (!extendedThisCycle && lastDistanceCm > 0 && lastDistanceCm < DETECT_ON_CM) {
+        extendedThisCycle = true;
+        if (!wifiWasConnected) pushMcuBuffer(1, (int)lastDistanceCm);
+        Serial.println("EVENT:GREEN_EXTENDED_CONGESTION");
       }
       if (extendedThisCycle) {
         currentInterval += 2000;
@@ -265,7 +284,7 @@ void loop() {
     }
   }
 
-  // 4. Comunicación Serial Bidireccional (Diagnóstico y control UART)
+  // 5. Comunicación Serial Bidireccional (Diagnóstico y control UART)
   if (Serial.available() > 0) {
     String cmd = Serial.readStringUntil('\n');
     cmd.trim();
@@ -281,7 +300,7 @@ void loop() {
     }
   }
 
-  // 5. Servidor HTTP Local con validación estricta de Token y métodos HTTP
+  // 6. Servidor HTTP Local con validación estricta de Token y métodos HTTP
   WiFiClient client = server.available();
   if (client) {
     String req = "";

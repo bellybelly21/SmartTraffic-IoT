@@ -1,4 +1,6 @@
 *.kt linguist-detectable=true
-SmartTrafficIoT/build/** linguist-generated=true
-SmartTrafficIoT/.gradle/** linguist-generated=true
 *.html linguist-detectable=false
+SmartTrafficIoT/build/** linguist-generated=true
+SmartTrafficIoT/build/**/* linguist-generated=true
+SmartTrafficIoT/.gradle/** linguist-generated=true
+SmartTrafficIoT/.gradle/**/* linguist-generated=true

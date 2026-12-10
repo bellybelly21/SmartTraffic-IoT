@@ -1,95 +1,226 @@
-# SmartTraffic IoT — Sistema de Semaforización Inteligente y Control de Emergencias
+<div align="center">
 
-Sistema ciberfísico IoT para la gestión adaptativa de tráfico vehicular y prioridad de paso de emergencias en el **Cruce Principal A-B**, integrando un nodo de borde **Arduino UNO R4 WiFi** (Renesas RA4M1 + ESP32-S3), un **sensor ultrasónico HC-SR04**, un **módulo semáforo LED** (lógica activa en bajo), una aplicación nativa **Android en Kotlin (Material 3)** y respaldo de auditoría en **Firebase (Authentication + Cloud Firestore)**.
+# 🚦 SmartTraffic IoT
+### Sistema ciberfísico de semaforización inteligente y control de emergencias
 
----
+[![Kotlin](https://img.shields.io/badge/Kotlin-Android%20Nativo-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
+[![Android SDK](https://img.shields.io/badge/Android-SDK%2024%E2%80%9335-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com/)
+[![Material 3](https://img.shields.io/badge/UI-Material%20Design%203-6750A4?style=for-the-badge&logo=materialdesign&logoColor=white)](https://m3.material.io/)
+[![Arduino UNO R4 WiFi](https://img.shields.io/badge/Hardware-Arduino%20UNO%20R4%20WiFi-00979D?style=for-the-badge&logo=arduino&logoColor=white)](https://docs.arduino.cc/hardware/uno-r4-wifi/)
+[![Firebase](https://img.shields.io/badge/Backend-Firebase%20Auth%20%26%20Firestore-FFCA28?style=for-the-badge&logo=firebase&logoColor=black)](https://firebase.google.com/)
+[![Security](https://img.shields.io/badge/Seguridad-ISO%2FIEC%2027400%20%7C%20AES--256--GCM-0F172A?style=for-the-badge&logo=shield&logoColor=white)](#4-auditoría-de-seguridad-isoiec-27400-e-integridad)
 
-## 1. Problemática, Arquitectura y Stack Android
+**Gestión adaptativa de flujo vehicular en tiempo real, extensión dinámica por densidad de tráfico, reducción de emisiones de CO₂ y prioridad de paso para vehículos de emergencia en el Cruce Principal A-B.**
 
-### Problemática y Ecosistema Conectado
-Los cruces semafóricos de tiempo fijo generan congestión innecesaria, emisiones evitables de CO₂ por ralentí y demoras críticas para vehículos de emergencia. **SmartTraffic IoT** resuelve este escenario mediante tres capas acopladas de forma resiliente:
+[Arquitectura](#-1-arquitectura-del-ecosistema) • [Stack Tecnológico](#-2-stack-tecnológico-y-componentes) • [Comunicaciones](#-3-selección-del-protocolo-de-comunicación) • [Seguridad](#-4-auditoría-de-seguridad-isoiec-27400-e-integridad) • [Resiliencia y Energía](#-5-almacenamiento-offline-energía-y-contingencia) • [Estructura](#-6-estructura-del-repositorio) • [Despliegue](#-7-guía-rápida-de-configuración-y-pruebas)
 
-1. **Capa de Borde (Arduino UNO R4 WiFi):** Ejecuta una Máquina de Estados Finitos (FSM) autónoma (`Verde 4s → Amarillo 1.5s → Rojo 4s`), extiende dinámicamente la luz verde (+2s) cuando el sensor HC-SR04 detecta congestión (`< 25 cm`), registra el ahorro estimado de CO₂ (una vez por ciclo extendido) y aplica un retorno seguro (*Fail-Safe* a 30s) ante cualquier *Override* manual.
-2. **Capa Móvil (Android Kotlin):** Permite a operadores autenticados visualizar el estado en vivo, monitorear telemetría, ejecutar comandos de emergencia (`POST /mode/green`, `POST /mode/red`, `POST /mode/sequence`) y persistir eventos localmente si se pierde Internet.
-3. **Capa Nube (Firebase):** Centraliza la autenticación de operadores vía **Firebase Auth (TLS)** y almacena un log inmutable (*append-only*) en **Cloud Firestore**.
-
-### Justificación de Herramientas y Compatibilidad Multi-dispositivo
-* **Lenguaje y Asincronía:** Kotlin con `lifecycleScope` y `Dispatchers.IO` evita bloqueos del hilo principal (ANR) tanto en red HTTP como en operaciones SQLite.
-* **UI Moderna y Multi-arquitectura:** Material 3 con recursos vectoriales (`.xml`), layouts `ScrollView` responsivos y bytecode puro (sin binarios `.so` nativos), garantizando compatibilidad en arquitecturas **ARMv7, ARM64 (arm64-v8a), x86 y x86_64**.
-* **Compatibilidad de SDK y Tema Oscuro:** Configurado con `minSdk = 24` (Android 7.0+, cobertura >98% de dispositivos activos y soporte nativo de Android Keystore AES-256-GCM) y `targetSdk = 35`, con soporte completo para modo claro y oscuro (`values/themes.xml` y `values-night/themes.xml` + `values-night/colors.xml`).
+</div>
 
 ---
 
-## 2. Selección del Método de Comunicación Inalámbrica
+## 📱 Vista Previa de la Aplicación Móvil (Material 3)
+
+La aplicación nativa en **Kotlin** soporta modo claro y oscuro (`values/` y `values-night/`), vectoriales dinámicos para la representación del semáforo y sincronización resiliente en tiempo real:
+
+<div align="center">
+  <table>
+    <tr>
+      <td align="center">
+        <img src="https://github.com/user-attachments/assets/6bdd7dca-dca1-4fb1-9289-03a1b0dbac12" width="270" alt="Pantalla de Inicio de Sesión"/>
+        <br />
+        <sub><b>1. Autenticación Segura</b><br/>Firebase Auth (TLS) con sanitización de errores</sub>
+      </td>
+      <td align="center">
+        <img src="https://github.com/user-attachments/assets/77837134-940e-42ae-bb5f-0d5e8f771449" width="270" alt="Panel de Control y Telemetría"/>
+        <br />
+        <sub><b>2. Telemetría y Control de Emergencias</b><br/>Estado en vivo, radar HC-SR04, ahorro CO₂ y Override</sub>
+      </td>
+    </tr>
+  </table>
+</div>
+
+---
+
+## 🏗️ 1. Arquitectura del Ecosistema
+
+Los cruces semafóricos de tiempo fijo generan congestión innecesaria, emisiones evitables de CO₂ por ralentí y demoras críticas ante emergencias. **SmartTraffic IoT** resuelve este escenario acoplando tres capas independientes y tolerantes a fallos:
+
+```mermaid
+flowchart LR
+    subgraph EDGE["🔌 Capa de Borde (Arduino UNO R4 WiFi)"]
+        direction TB
+        MCU["Renesas RA4M1 + ESP32-S3<br/>(FSM Autónoma + API HTTP)"]
+        SENSOR["Sensor Ultrasónico HC-SR04<br/>(Detección < 25 cm)"]
+        LEDS["Módulo Semáforo LED<br/>(Lógica Activa en Bajo)"]
+        SRAM["Buffer Circular SRAM<br/>(20 eventos offline)"]
+        SENSOR -->|Echo / Trigger| MCU
+        MCU -->|Exclusión Mutua| LEDS
+        MCU <-->|Sin Wi-Fi| SRAM
+    end
+
+    subgraph MOBILE["📱 Capa Móvil (Android Kotlin)"]
+        direction TB
+        UI["ControlActivity (Material 3)<br/>Polling 4s + Override Emergencia"]
+        CRC["IntegrityUtils<br/>Verificación CRC-16/CCITT-FALSE"]
+        DB["OfflineDbHelper + CryptoHelper<br/>SQLite + AES-256-GCM (Keystore)"]
+        UI <--> CRC
+        UI <-->|Sin Internet| DB
+    end
+
+    subgraph CLOUD["☁️ Capa Nube (Firebase)"]
+        direction TB
+        AUTH["Firebase Authentication<br/>(Sesión TLS)"]
+        FS["Cloud Firestore<br/>(Log Inmutable Append-Only)"]
+    end
+
+    MCU <-->|"HTTP REST LAN (< 50 ms)<br/>JSON + X-API-KEY + CRC-16"| CRC
+    UI <-->|"HTTPS / TLS"| AUTH
+    UI -->|"HTTPS / TLS (Sync Atómica)"| FS
+```
+
+### Máquina de Estados Finitos (FSM) y *Fail-Safe* en Hardware
+
+El microcontrolador opera de forma autónoma en el borde sin depender de conexión a Internet ni de la aplicación móvil:
+
+```mermaid
+stateDiagram-v2
+    [*] --> VERDE
+    VERDE --> VERDE : Congestión detectada (< 25 cm)\nExtiende +2s (1 vez/ciclo) + Registra CO₂
+    VERDE --> AMARILLO : Tiempo cumplido (4s base / 6s ext.)
+    AMARILLO --> ROJO : 1.5s
+    ROJO --> VERDE : 4s
+
+    VERDE --> OVERRIDE : POST /mode/red o /mode/green
+    AMARILLO --> OVERRIDE : POST /mode/red o /mode/green
+    ROJO --> OVERRIDE : POST /mode/red o /mode/green
+
+    OVERRIDE --> VERDE : POST /mode/sequence\no Fail-Safe automático (30s)
+```
+
+---
+
+## 🧰 2. Stack Tecnológico y Componentes
+
+| Capa | Tecnología / Componente | Rol en el Sistema | Archivos Clave |
+| :--- | :--- | :--- | :--- |
+| **Hardware IoT** | **Arduino UNO R4 WiFi** (Renesas RA4M1 + ESP32-S3) | Ejecución de FSM, servidor HTTP embebido, cálculo de CO₂ y buffer SRAM. | `arduino/arduino_txt/arduino_txt.ino` |
+| **Sensores y Actuadores** | **HC-SR04** + **Módulo Semáforo LED** | Detección vehicular no bloqueante (`timeout 25 ms`) y señalización visual activa en bajo. | `arduino/arduino_txt/arduino_txt.ino` |
+| **App Nativa** | **Kotlin + Coroutines** (`lifecycleScope`, `Dispatchers.IO`) | Concurrencia sin bloqueo de UI (ANR) para peticiones HTTP LAN y SQLite. | `ControlActivity.kt`, `LoginActivity.kt` |
+| **UI / UX Móvil** | **Material 3** + Vector Drawables XML | Interfaz responsiva (`ScrollView`), soporte Light/Dark Mode y compatibilidad `minSdk 24`–`targetSdk 35` (`ARMv7`, `ARM64`, `x86`, `x86_64`). | `res/layout/`, `res/drawable/`, `res/values-night/` |
+| **Criptografía e Integridad** | **Android Keystore (AES-256-GCM)** + **CRC-16/CCITT-FALSE** | Cifrado en reposo de datos locales y validación de integridad de paquetes JSON. | `CryptoHelper.kt`, `IntegrityUtils.kt`, `OfflineDbHelper.kt` |
+| **Nube y Auditoría** | **Firebase Auth** + **Cloud Firestore** | Autenticación de operadores sobre TLS y registro histórico inmutable (*append-only*). | `firebase/firestore.rules`, `google-services.json` |
+
+### Detalle de Módulos Implementados
+
+* **Firmware de Borde (`arduino_txt.ino`):**
+  * **Endpoints HTTP Locales:** Telemetría JSON firmada con checksum `"chk":"XXXX"` (**CRC-16/CCITT-FALSE**) y contador `"mcu_buf"`, más comandos de emergencia `POST /mode/green`, `POST /mode/red` y `POST /mode/sequence`.
+  * **Consola de Diagnóstico UART (`9600 baud`):** Soporta comandos seriales directos (`RED`, `GREEN`, `AUTO`, `STATUS`, `DUMP_BUF`, `CLEAR_BUF`) para inspección en campo.
+* **Aplicación Android (`com.example.smarttraffic`):**
+  * `LoginActivity.kt`: Inicio de sesión con Firebase Auth y mitigación de enumeración de cuentas.
+  * `ControlActivity.kt`: Monitoreo cada `4000 ms`, despacho de comandos con cabecera `X-API-KEY` y sincronización automática con Firestore.
+  * `IntegrityUtils.kt`: Recalcula el CRC-16 de cada trama recibida; si el paquete fue alterado o corrupto, se descarta y alerta en pantalla.
+  * `OfflineDbHelper.kt` & `CryptoHelper.kt`: Cola FIFO cifrada en SQLite (`smarttraffic_cache.db` v2) con sincronización atómica mediante `AtomicBoolean`.
+
+---
+
+## 📡 3. Selección del Protocolo de Comunicación
 
 | Criterio Técnico | **Wi-Fi Local HTTP (Elegido)** | Bluetooth / BLE | MQTT sobre Broker Externo |
 | :--- | :--- | :--- | :--- |
-| **Alcance / Distancia** | **30 – 100 m** (LAN / AP local) | 5 – 15 m (limitado para cruces viales) | Ilimitado (requiere acceso permanente a Internet) |
-| **Consumo Energético** | Medio-Alto (~120–160 mA en MCU; mitigado con alimentación externa en poste) | Muy Bajo (~10–25 mA) | Medio (requiere *keep-alive* TCP/TLS constante) |
-| **Estabilidad y Latencia** | **Alta en LAN (< 50 ms)**; opera sin depender de Internet | Sensible a interferencias y emparejamiento manual | Alta en nube, pero pierde control local si cae el ISP |
-| **Adecuación al Proyecto** | **Óptima:** Un semáforo cuenta con red eléctrica fija y requiere control de baja latencia aun sin Internet. | Insuficiente por distancia física en un cruce real. | Excesiva dependencia de broker externo para emergencias locales. |
-
-*Nota metodológica:* Adicionalmente, el microcontrolador mantiene **comunicación serial UART bidireccional** (`9600 baud`) para diagnóstico y control directo (`RED`, `GREEN`, `AUTO`, `STATUS`, `DUMP_BUF`, `CLEAR_BUF`).
+| **Alcance / Distancia** | **30 – 100 m** (LAN / AP local) | 5 – 15 m (insuficiente en cruces viales) | Ilimitado (exige Internet permanente) |
+| **Consumo Energético** | Medio-Alto (~120–160 mA en MCU; alimentado en poste) | Muy Bajo (~10–25 mA) | Medio (*keep-alive* TCP/TLS continuo) |
+| **Estabilidad y Latencia** | **Alta en LAN (< 50 ms)**; opera sin Internet | Sensible a interferencias y emparejamiento | Alta en nube, pero pierde control si cae el ISP |
+| **Adecuación al Caso** | **Óptima:** Control inmediato de emergencia en el sitio aun ante cortes de Internet. | Limitado por rango físico de operación. | Dependencia crítica de conectividad externa. |
 
 ---
 
-## 3. Auditoría de Seguridad (ISO/IEC 27400), Integridad y Protección de Datos
+## 🛡️ 4. Auditoría de Seguridad (ISO/IEC 27400) e Integridad
 
-| Control ISO/IEC 27400 | Implementación en SmartTraffic IoT | Archivo(s) de Evidencia |
+| Control ISO/IEC 27400 | Implementación en SmartTraffic IoT | Evidencia en el Repositorio |
 | :--- | :--- | :--- |
-| **Gestión de Secretos** | Credenciales Wi-Fi y `API_TOKEN` extraídos del código fuente hacia archivos ignorados en `.gitignore` (`arduino_secrets.h` y `local.properties` vía `BuildConfig`). | `arduino/.gitignore`, `app/build.gradle.kts`, `Config.kt` |
-| **Seguridad de Transporte** | Política `network_security_config.xml` con `cleartextTrafficPermitted="false"` global (obliga HTTPS/TLS a Firebase e Internet) y excepción estricta solo a IPs de laboratorio local. | `res/xml/network_security_config.xml`, `AndroidManifest.xml` |
-| **Semántica y Control de Acceso** | Comandos con efecto físico restringidos a `POST` (`GET /mode/*` retorna `405 Method Not Allowed`), validación exacta de cabecera `X-API-KEY` y reglas Firestore *append-only* con validación de esquema y tamaño (`<= 512` bytes). | `arduino_txt.ino`, `ControlActivity.kt`, `firebase/firestore.rules` |
-| **Integridad en Codificación** | Cada respuesta JSON del Arduino incluye un checksum **CRC-16/CCITT-FALSE** (`"chk":"XXXX"`). Android recalcula y valida el CRC antes de actualizar la UI o guardar en la nube; paquetes alterados son descartados. | `arduino_txt.ino`, `IntegrityUtils.kt`, `ExampleUnitTest.kt` |
-| **Protección de Datos Personales** | Credenciales gestionadas únicamente por Firebase Auth; mensajes de error sanitizados contra enumeración de usuarios; `allowBackup="false"`; **`uid` y payload cifrados en reposo con AES-256-GCM (Android Keystore)** dentro de SQLite. | `LoginActivity.kt`, `CryptoHelper.kt`, `OfflineDbHelper.kt` |
+| **Gestión de Secretos** | Credenciales Wi-Fi y `API_TOKEN` aislados del código fuente mediante archivos excluidos en `.gitignore` e inyección vía `BuildConfig`. | `arduino/.gitignore`, `app/build.gradle.kts`, `Config.kt` |
+| **Seguridad de Transporte** | `cleartextTrafficPermitted="false"` a nivel global (exige HTTPS/TLS hacia Firebase e Internet) con excepción estricta solo para subredes locales de laboratorio. | `res/xml/network_security_config.xml`, `AndroidManifest.xml` |
+| **Control de Acceso y API** | Acciones físicas restringidas exclusivamente a `POST` (`GET /mode/*` retorna `405 Method Not Allowed`), validación estricta de `X-API-KEY` y reglas Firestore *append-only* (`<= 512` bytes). | `arduino_txt.ino`, `ControlActivity.kt`, `firebase/firestore.rules` |
+| **Integridad de Datos** | Cada payload JSON del Arduino incluye firma **CRC-16/CCITT-FALSE** (`"chk"`). Android valida la firma antes de actualizar UI o subir registros. | `arduino_txt.ino`, `IntegrityUtils.kt`, `ExampleUnitTest.kt` |
+| **Privacidad y Cifrado en Reposo** | `allowBackup="false"`, sin caché redundante en disco de Firestore (`MemoryCacheSettings`), y **`uid` + payload cifrados con AES-256-GCM (Android Keystore)** en SQLite. | `LoginActivity.kt`, `CryptoHelper.kt`, `OfflineDbHelper.kt` |
 
 ---
 
-## 4. Evaluación de Almacenamiento Temporal Offline y Sincronización
+## ⚡ 5. Almacenamiento Offline, Energía y Contingencia
 
-### Dispositivo Móvil (Android — SQLite Cifrado)
-* **Mecanismo:** `OfflineDbHelper.kt` (base `smarttraffic_cache.db`, versión 2) almacena `uid_enc`, `accion`, `valor_enc` y `created_at_ms` con cifrado AES-256-GCM.
-* **Evitación de colisión con Firestore:** Se desactivó la caché en disco redundante de Firestore (`MemoryCacheSettings`) y se valida conectividad real mediante `ConnectivityManager` + `NET_CAPABILITY_VALIDATED` (aprovechando `ACCESS_NETWORK_STATE`). Si no hay Internet, el evento cae inmediatamente en SQLite cifrado.
-* **Sincronización segura:** `syncOfflineEvents()` emplea un bloqueo atómico (`AtomicBoolean`) que impide condiciones de carrera y duplicados.
-* **Capacidad estimada:** Cada registro cifrado ocupa ~420 bytes. Con la cuota FIFO de **500 eventos** (`MAX_PENDING_EVENTS = 500`), el consumo máximo de disco es **~210 KB** (menos del 0.001% del almacenamiento móvil), soportando más de **8 horas** de operación continua offline a 1 comando/minuto.
+### Resiliencia Offline en Ambos Extremos
+* **Móvil (SQLite Cifrado — `smarttraffic_cache.db`):** Verifica conectividad real con `ConnectivityManager` + `NET_CAPABILITY_VALIDATED`. Ante pérdida de Internet, almacena hasta **500 eventos FIFO** (`~420 bytes/registro` cifrado = **~210 KB totales**, `< 0.001%` del almacenamiento), garantizando **> 8 horas** de operación continua offline (a 1 comando/min) sin colisiones ni duplicados (`AtomicBoolean`).
+* **Microcontrolador (Buffer Circular en SRAM):** El Renesas RA4M1 (`32 KB` SRAM / `256 KB` Flash / `8 KB` Data Flash) mantiene un ring buffer `McuOfflineEvent mcuBuffer[20]` (`240 bytes` = **0.75% de la SRAM**) que registra eventos críticos durante cortes de Wi-Fi y los reporta al reconectar (`"mcu_buf"`).
 
-### Microcontrolador (Arduino UNO R4 WiFi — Buffer Circular en SRAM)
-* **Recursos de hardware:** El microcontrolador Renesas RA4M1 dispone de **32 KB de SRAM**, **256 KB de Flash** y **8 KB de Data Flash (EEPROM emulada)**.
-* **Mecanismo implementado:** Estructura circular `McuOfflineEvent mcuBuffer[20]` en SRAM (`~12 bytes/registro` = **240 bytes totales**, equivalente al **0.75% de la SRAM**). Cuando el Wi-Fi se desconecta, registra automáticamente eventos críticos (congestión extendida, retorno *Fail-Safe*, pérdida de enlace y *overrides* por Serial), expone el contador `"mcu_buf"` en el JSON al reconectar y permite auditoría por UART (`DUMP_BUF`).
-* **Evaluación de capacidad:** Si se requiriera persistencia ante cortes eléctricos (no volátil), los 8 KB de Data Flash soportarían hasta ~650 eventos, considerando un límite de desgaste de ~100,000 ciclos de borrado/escritura.
+### Perfil de Consumo Energético
+* **Nodo IoT (`~165 mA @ 5V` / `~0.83 W`):**
+  * Muestreo del sensor HC-SR04 restringido a intervalos de `500 ms` **únicamente durante luz verde** (`SENSOR_SAMPLE_MS = 500`), reduciendo **> 95%** las ráfagas ultrasónicas.
+  * Exclusión mutua de LEDs en FSM (`15–20 mA`) y reconexión Wi-Fi espaciada cada `10 s`.
+  * **Autonomía estimada:** **~51 horas** continuas con una batería de respaldo de `10,000 mAh` (5V, eficiencia 85%).
+* **Dispositivo Móvil:** `ControlActivity.onPause()` cancela `pollingJob` inmediatamente (**0 mA** en segundo plano); en primer plano, el polling cada `4000 ms` (~110 bytes/trama) consume **< 1.5% de batería/hora**.
 
----
+### Plan de Contingencia y Recuperación (RTO)
 
-## 5. Evaluación y Optimización del Consumo Energético
-
-### Nodo IoT (Alimentación 5V DC)
-| Componente | Consumo Estimado | Optimización Aplicada |
+| Escenario de Falla | Mecanismo Automático de Respuesta | RTO |
 | :--- | :--- | :--- |
-| Arduino UNO R4 WiFi (RA4M1 + ESP32-S3 activo) | ~130 – 160 mA | Reconexión Wi-Fi espaciada cada `10 s` en caso de caída en lugar de escaneo continuo. |
-| Sensor Ultrasónico HC-SR04 | ~15 mA (en disparo) / ~2 mA (reposo) | **Muestreo restringido a `500 ms` solo durante luz verde** (`SENSOR_SAMPLE_MS = 500`), reduciendo >95% las ráfagas ultrasónicas y eliminando bloqueos de `pulseIn()`. |
-| Módulo Semáforo LED (1 LED activo a la vez) | ~15 – 20 mA | Exclusión mutua en FSM (`LIGHT_ON`/`LIGHT_OFF`), evitando encendido simultáneo de múltiples canales. |
-| **Total Sistema IoT (Promedio)** | **~165 mA @ 5V (~0.83 W)** | Con una batería de respaldo de 10,000 mAh (5V, eficiencia 85%), ofrece **~51 horas** de autonomía continua. |
-
-### Dispositivo Móvil (Android)
-* **Control de ciclo de vida:** `ControlActivity.onPause()` cancela inmediatamente `pollingJob`, llevando el consumo de red en segundo plano a **0 mA**.
-* **Intervalo de consulta:** `POLLING_INTERVAL_MS = 4000 ms` (15 peticiones ligeras/minuto de ~110 bytes) evita mantener la radio Wi-Fi en estado de alta potencia continua, consumiendo `< 1.5%` de batería por hora de monitoreo activo en pantalla.
+| **Caída de Wi-Fi local** | Arduino mantiene la FSM autónoma en el borde, guarda eventos en `mcuBuffer` y reintenta conexión cada `10 s`. | `< 10 s` tras volver el AP |
+| **Cierre de app durante Override** | Temporizador *Fail-Safe* por hardware (`OVERRIDE_TIMEOUT = 30000 ms`) retorna el semáforo al ciclo adaptativo. | Exactamente `30 s` |
+| **Corte de Internet (sin Firebase)** | Operación local Wi-Fi ininterrumpida; auditoría cifrada en SQLite con sincronización automática al recuperar red. | `0 ms` (continuidad total) |
+| **Desconexión del sensor HC-SR04** | `pulseIn(..., 25000)` aplica timeout de `25 ms` devolviendo `999` sin bloquear el bucle; opera con tiempos base. | `0 ms` (degradación elegante) |
+| **Trama corrupta o manipulada** | `IntegrityUtils.verifyPayloadIntegrity()` descarta el paquete con CRC inválido y notifica en el badge superior. | Siguiente ciclo (`4 s`) |
 
 ---
 
-## 6. Plan de Contingencia y Continuidad Operativa
+## 📂 6. Estructura del Repositorio
 
-| Escenario de Falla | Mecanismo de Contingencia Automático | Tiempo de Recuperación (RTO) |
-| :--- | :--- | :--- |
-| **Caída de señal Wi-Fi local** | Arduino continúa ejecutando la FSM de forma autónoma en el borde (*Edge Computing*), registra eventos en `mcuBuffer` y reintenta conexión cada 10s sin detener el semáforo. | Automático (< 10 s tras volver el AP) |
-| **Desconexión de la app durante un Override** | Temporizador *Fail-Safe* en hardware (`OVERRIDE_TIMEOUT = 30000 ms`) devuelve automáticamente el semáforo al ciclo inteligente. | Exactamente 30 segundos |
-| **Caída de Internet (sin acceso a Firebase)** | La app detecta ausencia de `NET_CAPABILITY_VALIDATED`, mantiene el control local del cruce por Wi-Fi y guarda el log cifrado en SQLite hasta que regrese Internet. | Inmediato (0 pérdida de operación local) |
-| **Falla física o desconexión del sensor HC-SR04** | `pulseIn(echoPin, HIGH, 25000)` aplica timeout de 25 ms devolviendo `999` (sin bloqueo); el semáforo opera con tiempos base nominales. | 0 ms (degradación elegante) |
-| **Paquete corrupto o manipulado en red** | `IntegrityUtils.verifyPayloadIntegrity()` rechaza cualquier JSON cuyo CRC-16 no coincida y muestra alerta en el badge superior. | Inmediato (siguiente ciclo de polling) |
+```text
+SmartTraffic-IoT/
+├── arduino/
+│   └── arduino_txt/
+│       ├── arduino_txt.ino               # Firmware FSM, Servidor HTTP, CRC-16, Buffer SRAM y UART
+│       └── arduino_secrets.h.example     # Plantilla de credenciales Wi-Fi y API Key
+├── SmartTrafficIoT/
+│   ├── app/
+│   │   ├── build.gradle.kts              # Configuración SDK 24-35, Material 3, Firebase y BuildConfig
+│   │   └── src/
+│   │       ├── main/
+│   │       │   ├── AndroidManifest.xml
+│   │       │   ├── java/com/example/smarttraffic/
+│   │       │   │   ├── Config.kt         # Gestión de tokens y parámetros de red
+│   │       │   │   ├── ControlActivity.kt# Dashboard en vivo, polling, overrides y sync
+│   │       │   │   ├── CryptoHelper.kt   # Cifrado AES-256-GCM respaldado por Android Keystore
+│   │       │   │   ├── IntegrityUtils.kt # Validación CRC-16/CCITT-FALSE y sanitización IP
+│   │       │   │   ├── LoginActivity.kt  # Autenticación segura con Firebase Auth
+│   │       │   │   └── OfflineDbHelper.kt# Persistencia local cifrada en SQLite (FIFO 500)
+│   │       │   └── res/                  # Layouts Material 3, drawables LED, temas Light/Dark y XML security
+│   │       ├── test/                     # Pruebas unitarias JVM (CRC-16, manipulación de paquetes, IPs)
+│   │       └── androidTest/              # Pruebas instrumentadas Android
+│   ├── firebase/
+│   │   └── firestore.rules               # Reglas de seguridad append-only y validación de esquema
+│   └── local.properties.example          # Plantilla para SMARTTRAFFIC_API_TOKEN
+└── README.md
+```
 
 ---
 
-## 7. Configuración Rápida y Pruebas
+## 🚀 7. Guía Rápida de Configuración y Pruebas
 
-1. **Arduino IDE:** Copia `arduino/arduino_txt/arduino_secrets.h.example` como `arduino_secrets.h` y completa tu SSID 2.4 GHz, contraseña y token (`ST_IOT_2026_SECURE`).
-2. **Android Studio:** Agrega al archivo `SmartTrafficIoT/local.properties` la línea `SMARTTRAFFIC_API_TOKEN=ST_IOT_2026_SECURE` (ver `local.properties.example`).
-3. **Pruebas unitarias:** Ejecuta `./gradlew test` (o clic derecho → *Run 'ExampleUnitTest'* en Android Studio) para validar CRC-16, detección de paquetes manipulados y validación estricta de IPs.
+1. **Firmware (Arduino IDE):**
+   * Copia `arduino/arduino_txt/arduino_secrets.h.example` como `arduino_secrets.h`.
+   * Define tu red Wi-Fi `2.4 GHz`, contraseña y `API_TOKEN` (ej. `ST_IOT_2026_SECURE`).
+   * Carga `arduino_txt.ino` en la placa **Arduino UNO R4 WiFi** y verifica la IP asignada en el Monitor Serial (`9600 baud`).
+2. **Backend (Firebase Console):**
+   * Habilita **Authentication** (Correo/Contraseña) y **Cloud Firestore**.
+   * Despliega las reglas de seguridad contenidas en `SmartTrafficIoT/firebase/firestore.rules` y coloca tu `google-services.json` en `SmartTrafficIoT/app/`.
+3. **Aplicación Móvil (Android Studio):**
+   * Añade en `SmartTrafficIoT/local.properties` (ver `local.properties.example`):
+```properties
+SMARTTRAFFIC_API_TOKEN=ST_IOT_2026_SECURE
+```
+   * Compila e instala en un dispositivo o emulador con **Android 7.0 (API 24) o superior**.
+4. **Ejecución de Pruebas Unitarias:**
+   ```bash
+   cd SmartTrafficIoT
+   ./gradlew test
+   ```
+   Valida el cálculo de checksum **CRC-16/CCITT-FALSE**, el rechazo de payloads alterados y la validación estricta de direcciones IP locales (`ExampleUnitTest.kt`).
